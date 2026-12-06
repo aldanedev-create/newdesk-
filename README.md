@@ -87,7 +87,7 @@ Start with [`00-overview.md`](00-overview.md), then work through the lessons in 
 ## Project structure
 
 ```text
-final-project/
+newsdesk/
 ├── app.py                  Flask routes and validation
 ├── build.py                Compiles the .vel files
 ├── requirements.txt
