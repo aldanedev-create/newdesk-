@@ -1,0 +1,26 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Teloce build output (generated, never edit)
+dist/
+
+# App data created on first save
+story.json
+
+# Environment and secrets
+.env
+.env.*
+
+# Node (the teloce create scaffold adds a package.json)
+node_modules/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

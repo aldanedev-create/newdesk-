@@ -1,0 +1,157 @@
+<template>
+  <form v-if="draft" class="editor" @submit.prevent="save">
+    <h2>Story desk</h2>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+    <aside v-if="stats" class="stats" aria-label="Story statistics">
+      <strong>{{ stats.words }}</strong> words · about <strong>{{ stats.minutes }}</strong> min read · <strong>{{ stats.beats }}</strong> beats
+      <span class="hint">(last saved version)</span>
+    </aside>
+
+    <label>Headline <input v-model="draft.title" maxlength="120" /></label>
+    <button type="button" class="ghost" @click="checkHeadline">Check headline</button>
+    <p v-if="headlineError" class="error" role="alert">{{ headlineError }}</p>
+    <ul v-if="tips.length" class="tips">
+      <li v-for="tip in tips" :key="tip">{{ tip }}</li>
+    </ul>
+    <label>Byline <input v-model="draft.byline" maxlength="80" /></label>
+
+    <h3>Chart data</h3>
+    <div class="row" v-for="(row, index) in draft.chart" :key="row.key">
+      <input v-model="row.label" maxlength="20" aria-label="Label" />
+      <input v-model="row.value" type="number" min="0" aria-label="Value" />
+      <button type="button" class="ghost" :disabled="draft.chart.length <= 2" @click="removeRow(index)">Remove</button>
+    </div>
+    <button type="button" class="ghost" @click="addRow">+ Add row</button>
+
+    <h3>Beats</h3>
+    <fieldset v-for="(beat, index) in draft.beats" :key="beat.key" class="beat-card">
+      <legend>Beat {{ index + 1 }}</legend>
+      <label>Heading <input v-model="beat.heading" maxlength="80" use:focusWhen="{ enabled: beat.fresh }" /></label>
+      <label>Text <textarea v-model="beat.body" rows="3" maxlength="600"></textarea></label>
+      <label>Highlight bar
+        <select @change="beat.highlight = Number($event.target.value)">
+          <option value="-1" :selected="beat.highlight === -1">None</option>
+          <option v-for="(row, i) in draft.chart" :key="row.key" :value="i" :selected="beat.highlight === i">{{ row.label }}</option>
+        </select>
+      </label>
+      <label>Chart note <input v-model="beat.note" maxlength="60" placeholder="Shown on the chart" /></label>
+      <div class="actions">
+        <button type="button" class="ghost" :disabled="index === 0" @click="move(index, -1)">Up</button>
+        <button type="button" class="ghost" :disabled="index === draft.beats.length - 1" @click="move(index, 1)">Down</button>
+        <button type="button" class="ghost danger" :disabled="draft.beats.length <= 1" @click="removeBeat(index)">Remove</button>
+      </div>
+    </fieldset>
+    <button type="button" class="ghost" @click="addBeat">+ Add beat</button>
+
+    <div class="save-bar">
+    <button :disabled="saving">{{ saving ? "Saving..." : "Save story" }}</button>
+    </div>
+  </form>
+</template>
+<script>
+import { action, createScope } from "../teloce-runtime.js";
+
+function focusWhen(node, params) {
+  if (params && params.enabled) queueMicrotask(() => node.focus());
+  return { destroy() {} };
+}
+
+export default {
+  props: { story: Object },
+  data() {
+    return { draft: null, nextKey: 1, saving: false, error: "", stats: null, tips: [], headlineError: "" };
+  },
+  created() {
+    // Props are not available inside data(), so copy the story here.
+    const draft = JSON.parse(JSON.stringify(this.story));
+    let key = 0;
+    draft.chart.forEach((row) => { row.key = ++key; });
+    draft.beats.forEach((beat) => { beat.key = ++key; beat.fresh = false; });
+    this.draft = draft;
+    this.nextKey = key + 1;
+    // Requests made through the scope are cancelled when this component goes away.
+    this.scope = createScope();
+    this.loadStats();
+  },
+  unmounted() { this.scope.dispose(); },
+  methods: {
+    async loadStats() {
+      try {
+        // Cached for 30 seconds. Saving the story clears this cache.
+        const result = await this.scope.call("story.stats", {}, { cache: { ttl: 30000 } });
+        if (result.success) this.stats = result.data;
+      } catch (error) {
+        // A failed stats call is not worth interrupting the writer for.
+      }
+    },
+    async checkHeadline() {
+      this.headlineError = "";
+      this.tips = [];
+      try {
+        const result = await this.scope.call("story.check_headline", { title: this.draft.title });
+        if (result.success) this.tips = result.data.tips;
+        else this.headlineError = result.error;   // for example the 422 "Write a headline first."
+      } catch (error) {
+        this.headlineError = error.code === "network" ? "Cannot reach the server." : "The check could not run.";
+      }
+    },
+    addRow() { this.draft.chart.push({ key: this.nextKey++, label: "New", value: 10 }); },
+    removeRow(index) {
+      this.draft.chart.splice(index, 1);
+      this.draft.beats.forEach((beat) => { if (beat.highlight >= this.draft.chart.length) beat.highlight = -1; });
+    },
+    addBeat() {
+      this.draft.beats.push({ key: this.nextKey++, heading: "", body: "", highlight: -1, note: "", fresh: true });
+    },
+    removeBeat(index) { this.draft.beats.splice(index, 1); },
+    move(index, delta) {
+      const [beat] = this.draft.beats.splice(index, 1);
+      this.draft.beats.splice(index + delta, 0, beat);
+    },
+    async save() {
+      this.saving = true;
+      this.error = "";
+      try {
+        const payload = {
+          title: this.draft.title,
+          byline: this.draft.byline,
+          chart: this.draft.chart.map((row) => ({ label: row.label, value: Number(row.value) })),
+          beats: this.draft.beats.map((beat) => ({
+            heading: beat.heading, body: beat.body, note: beat.note, highlight: Number(beat.highlight)
+          }))
+        };
+        const res = await this.scope.request({ method: "PUT", url: "/api/story", data: payload });
+        if (!res.ok) throw new Error((res.data && res.data.error) || "Could not save.");
+        action.invalidate("story.*");   // stats are out of date now
+        this.$emit("saved", res.data);
+      } catch (error) {
+        this.error = error.message;
+      } finally {
+        this.saving = false;
+      }
+    }
+  }
+};
+</script>
+<style scoped>
+.editor { max-width: 46rem; margin: 0 auto; padding-bottom: 6rem; font: 1rem/1.5 system-ui, sans-serif; color: #172033; }
+h2 { font-size: 2rem; margin: 1rem 0; }
+h3 { margin: 2rem 0 .5rem; }
+label { display: block; margin: .6rem 0; font-weight: 600; font-size: .9rem; }
+input, textarea, select { display: block; width: 100%; margin-top: .25rem; padding: .6rem .8rem; border: 1px solid #cbd6e8; border-radius: .6rem; font: inherit; font-weight: 400; background: #fff; }
+.row { display: grid; grid-template-columns: 1fr 8rem auto; gap: .5rem; margin-bottom: .5rem; }
+.row input { margin: 0; }
+.beat-card { margin: 1rem 0; padding: 1rem; border: 1px solid #dbe3f0; border-radius: .9rem; background: #fff; }
+.beat-card legend { padding: 0 .4rem; font-weight: 800; color: #d6452b; }
+.actions { display: flex; gap: .5rem; margin-top: .5rem; }
+button { border: 0; border-radius: .6rem; padding: .65rem 1rem; background: #14213d; color: #fff; font: 700 .9rem system-ui, sans-serif; cursor: pointer; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.ghost { background: #eef2f8; color: #14213d; }
+.danger { color: #b42318; }
+.stats { margin: 0 0 1rem; padding: .7rem 1rem; border-radius: .7rem; background: #eaf1fb; font-size: .9rem; }
+.hint { color: #5b6b7d; font-size: .8rem; }
+.tips { margin: .5rem 0; padding: .6rem 1rem .6rem 1.8rem; border-radius: .6rem; background: #eef7ee; font-size: .9rem; }
+.save-bar { position: sticky; bottom: 0; padding: 1rem 0; background: linear-gradient(transparent, #f6f3ee 40%); }
+.error { padding: .6rem .8rem; border-radius: .6rem; background: #fdecea; color: #b42318; }
+</style>

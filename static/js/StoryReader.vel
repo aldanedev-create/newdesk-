@@ -1,0 +1,60 @@
+<script>
+import BarChart from "./BarChart.vel";
+
+export default {
+  components: { BarChart },
+  props: { story: Object },
+  data() { return { active: "", ready: false }; },
+  mounted() { this.ready = true; },
+  computed: {
+    current() {
+      return this.story.beats.find((beat) => beat.name === this.active) || this.story.beats[0]
+        || { highlight: -1, note: "" };
+    }
+  }
+};
+</script>
+
+
+<template>
+  <article class="reader">
+    <header class="masthead">
+      <p class="eyebrow">Data story</p>
+      <h1>{{ story.title }}</h1>
+      <p class="byline">{{ story.byline }}</p>
+    </header>
+
+    <div class="stage" v-scrolly :data-steps="ready ? story.beats.length : 0" @step="active = $event.detail.name">
+      <div class="chart-pane">
+        <BarChart :rows="story.chart" :highlight="current.highlight" :note="current.note" />
+      </div>
+      <div class="beats">
+        <section v-for="beat in story.beats" :key="beat.id" :data-v-step="beat.name" tabindex="0"
+                 :class="beat.name === active ? 'beat is-active' : 'beat'">
+          <h2>{{ beat.heading }}</h2>
+          <p>{{ beat.body }}</p>
+        </section>
+      </div>
+    </div>
+  </article>
+</template>
+
+
+<style scoped>
+.reader { color: #172033; font: 1.05rem/1.6 Georgia, serif; }
+.masthead { padding: clamp(2rem, 6vw, 4rem) 0 1rem; max-width: 46rem; }
+.eyebrow { margin: 0; font: 800 .75rem system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #d6452b; }
+h1 { margin: .4rem 0; font-size: clamp(2.2rem, 7vw, 3.8rem); line-height: 1.05; letter-spacing: -.03em; }
+.byline { margin: 0; color: #5b6b7d; font-family: system-ui, sans-serif; }
+.stage { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.chart-pane { position: sticky; top: 4.5rem; }
+.beat { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; padding: 1rem 1.25rem; border-left: 4px solid #d5dbe6; opacity: .45; transition: opacity .3s, border-color .3s; outline-offset: 4px; }
+.beat.is-active { opacity: 1; border-color: #d6452b; }
+.beat h2 { margin: 0 0 .5rem; font-size: 1.5rem; }
+.beat p { margin: 0; }
+@media (max-width: 52rem) {
+  .stage { grid-template-columns: 1fr; }
+  .chart-pane { top: 3.5rem; z-index: 2; }
+  .beat { min-height: 75vh; justify-content: flex-end; padding-bottom: 12vh; background: #f7f8fb; }
+}
+</style>
