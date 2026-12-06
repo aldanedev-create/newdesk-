@@ -135,7 +135,7 @@ See [lesson 8](08-polish-and-ship.md) for the full security and accessibility ch
 
 ## Using AI assistants
 
-`final-project/` includes `AGENTS.md`, `CLAUDE.md` and `docs/teloce/`, generated with `teloce ai-docs`, so tools like Claude Code can write correct Teloce code against the real docs.
+`newsdesk/` includes `AGENTS.md`, `CLAUDE.md` and `docs/teloce/`, generated with `teloce ai-docs`, so tools like Claude Code can write correct Teloce code against the real docs.
 
 ## Series
 
