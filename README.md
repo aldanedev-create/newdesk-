@@ -39,7 +39,7 @@ Build **Newsdesk**, a scrollytelling data-story app. A reporter writes a story a
 Requires **Python 3.10+**.
 
 ```bash
-cd final-project
+
 python -m venv .venv
 source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
