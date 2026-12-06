@@ -1,0 +1,28 @@
+<template>
+    <div class="app">
+        <h1>{{ title }}</h1>
+        <p>Count: {{ count }}</p>
+        <button @click="increment">+</button>
+    </div>
+</template>
+
+<script>
+export default {
+    data() {
+        return {
+            title: 'Hello Teloce',
+            count: 0
+        };
+    },
+    methods: {
+        increment() {
+            this.count++;
+        }
+    }
+};
+</script>
+
+<style scoped>
+.app { padding: 20px; }
+button { background: #6366f1; color: white; border: none; padding: 8px 16px; }
+</style>

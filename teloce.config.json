@@ -1,0 +1,29 @@
+{
+  "compiler": {
+    "source_maps": true,
+    "minify": false,
+    "dev": true,
+    "target": "es2020"
+  },
+  "build": {
+    "out_dir": "dist",
+    "static_dir": "static",
+    "clean": true,
+    "minify": true,
+    "shared_runtime": true,
+    "direct_dom_updates": true,
+    "strict_dependency_analysis": false,
+    "spa": "auto",
+    "tree_shake": true,
+    "bundler": "teloce"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 5173,
+    "hmr": true
+  },
+  "watch": {
+    "enabled": true,
+    "debounce": 300
+  }
+}

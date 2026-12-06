@@ -1,0 +1,12 @@
+{
+  "name": "newsdesk",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "teloce dev",
+    "build": "teloce build",
+    "debug": "teloce debug",
+    "watch": "teloce watch"
+  },
+  "dependencies": {}
+}
